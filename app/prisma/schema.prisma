@@ -1,0 +1,111 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/telegram_manager/app/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+// Usuarios administradores (para login en la web)
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// Usuarios de Telegram
+model TelegramUser {
+  id           String        @id // Telegram user ID como String
+  username     String?       // @username de Telegram
+  firstName    String        // Nombre
+  lastName     String?       // Apellido
+  profilePhoto String?       // URL de foto de perfil
+  isBot        Boolean       @default(false)
+  languageCode String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  // Relaciones
+  conversations Conversation[]
+  messages      Message[]
+
+  @@map("telegram_users")
+}
+
+// Conversaciones individuales
+model Conversation {
+  id                String        @id @default(cuid())
+  telegramUserId    String
+  telegramChatId    String        @unique // Chat ID de Telegram
+  unreadCount       Int           @default(0)
+  lastMessageAt     DateTime?
+  lastMessageText   String?       // Preview del último mensaje
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  // Relaciones
+  telegramUser TelegramUser @relation(fields: [telegramUserId], references: [id], onDelete: Cascade)
+  messages     Message[]
+
+  @@map("conversations")
+}
+
+// Mensajes individuales
+model Message {
+  id               String      @id @default(cuid())
+  telegramMessageId String     // ID del mensaje en Telegram
+  conversationId   String
+  telegramUserId   String
+  content          String?     // Texto del mensaje
+  messageType      MessageType @default(TEXT)
+  mediaUrl         String?     // URL del archivo multimedia
+  mediaType        String?     // tipo MIME del archivo
+  fileName         String?     // Nombre original del archivo
+  isFromBot        Boolean     @default(false) // true si es mensaje enviado por el bot
+  isRead           Boolean     @default(false) // para marcar como leído
+  sentAt           DateTime    // Timestamp del mensaje en Telegram
+  createdAt        DateTime    @default(now())
+
+  // Relaciones
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  telegramUser   TelegramUser  @relation(fields: [telegramUserId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+// Tipos de mensaje
+enum MessageType {
+  TEXT
+  PHOTO
+  DOCUMENT
+  AUDIO
+  VIDEO
+  VOICE
+  STICKER
+  LOCATION
+  CONTACT
+}
+
+// Configuración del bot
+model BotConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique // clave de configuración
+  value       String   // valor de configuración
+  description String?  // descripción
+  updatedAt   DateTime @updatedAt
+
+  @@map("bot_config")
+}
